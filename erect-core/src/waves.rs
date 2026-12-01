@@ -181,7 +181,9 @@ pub enum WaveKind {
     /// Ground enemies only, any variant.
     GroundOnly,
     FlyersOnly,
-    /// Nothing but plain zombies.
+    /// Nothing but plain zombies, on a fixed beat: one every
+    /// [`crate::config::HORDE_SPAWN_TICKS`] rather than at the random gaps
+    /// every other wave uses.
     BasicOnly,
     JumpersOnly,
 }
@@ -440,6 +442,21 @@ impl WaveManager {
         (budget * (done + 1)) / (arrivals + 1)
     }
 
+    /// How long to wait after putting something out before the next chance.
+    ///
+    /// A horde keeps a beat: one every [`crate::config::HORDE_SPAWN_TICKS`],
+    /// exactly. Every other wave waits anything from a tenth of a second to a
+    /// second, which is what makes them come in clumps and gaps. The timer
+    /// counts down to zero and the chance comes on the tick after, hence the
+    /// one taken off.
+    fn gap_after_spawn(&self, rng: &mut Rng) -> i32 {
+        if self.kind == WaveKind::BasicOnly {
+            crate::config::HORDE_SPAWN_TICKS - 1
+        } else {
+            rng.range(6, 60)
+        }
+    }
+
     /// Advances pacing by one tick and reports what should happen.
     #[allow(clippy::too_many_arguments)]
     pub fn update(
@@ -472,8 +489,19 @@ impl WaveManager {
             && spawn_count >= self.next_elite_at(wave)
         {
             let group = self.elite_group.min(self.elites_left);
+            // On any other wave the heavies come whatever the count - they are
+            // few and the wave is built around them. A horde is promised never
+            // to run past the cap, so there they wait for room like the rest,
+            // and the ordinary spawns wait behind them rather than taking every
+            // place that opens one at a time.
+            if self.kind == WaveKind::BasicOnly
+                && live_enemies + group > crate::config::max_concurrent_enemies(wave)
+            {
+                self.spawn_timer = 0;
+                return WaveAction::Idle;
+            }
             self.elites_left -= group;
-            self.spawn_timer = rng.range(6, 60);
+            self.spawn_timer = self.gap_after_spawn(rng);
             return WaveAction::SpawnElite(group);
         }
 
@@ -522,33 +550,42 @@ impl WaveManager {
                 self.boss_due = true;
             }
 
-            self.spawn_timer = rng.range(6, 60);
-
-            if live_enemies < crate::config::max_concurrent_enemies(wave) {
-                return match self.kind {
-                    // A restricted wave spawns on every opportunity; the coin
-                    // flips below are what make a mixed wave feel sparse, and
-                    // applying them here would make special waves feel empty.
-                    WaveKind::GroundOnly => WaveAction::SpawnGround(pick_ground(wave, rng)),
-                    WaveKind::FlyersOnly => WaveAction::SpawnFlyer(pick_flyer(wave, rng)),
-                    WaveKind::BasicOnly => WaveAction::SpawnGround(GroundKind::Base),
-                    WaveKind::JumpersOnly => WaveAction::SpawnGround(if rng.flip() {
-                        GroundKind::Jumper
-                    } else {
-                        GroundKind::Leaper
-                    }),
-                    WaveKind::Mixed => {
-                        if rng.flip() {
-                            WaveAction::SpawnGround(pick_ground(wave, rng))
-                        } else if rng.flip() {
-                            WaveAction::SpawnFlyer(pick_flyer(wave, rng))
-                        } else {
-                            WaveAction::Idle
-                        }
-                    }
+            if live_enemies >= crate::config::max_concurrent_enemies(wave) {
+                // A horde waits for room instead of letting the chance go:
+                // asked again on the next tick, it comes out the moment
+                // something dies - never sooner than its beat, since the beat
+                // was already waited out to get here.
+                self.spawn_timer = if self.kind == WaveKind::BasicOnly {
+                    0
+                } else {
+                    rng.range(6, 60)
                 };
+                return WaveAction::Idle;
             }
-            return WaveAction::Idle;
+            self.spawn_timer = self.gap_after_spawn(rng);
+
+            return match self.kind {
+                // A restricted wave spawns on every opportunity; the coin
+                // flips below are what make a mixed wave feel sparse, and
+                // applying them here would make special waves feel empty.
+                WaveKind::GroundOnly => WaveAction::SpawnGround(pick_ground(wave, rng)),
+                WaveKind::FlyersOnly => WaveAction::SpawnFlyer(pick_flyer(wave, rng)),
+                WaveKind::BasicOnly => WaveAction::SpawnGround(GroundKind::Base),
+                WaveKind::JumpersOnly => WaveAction::SpawnGround(if rng.flip() {
+                    GroundKind::Jumper
+                } else {
+                    GroundKind::Leaper
+                }),
+                WaveKind::Mixed => {
+                    if rng.flip() {
+                        WaveAction::SpawnGround(pick_ground(wave, rng))
+                    } else if rng.flip() {
+                        WaveAction::SpawnFlyer(pick_flyer(wave, rng))
+                    } else {
+                        WaveAction::Idle
+                    }
+                }
+            };
         }
 
         if live_enemies == 0 {

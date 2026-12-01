@@ -98,7 +98,9 @@ has a boss of its own.
 A wave can carry up to two modifiers, one of each kind, announced during the
 countdown:
 
-    who turns up      GROUND ONLY, FLYERS ONLY, HORDE, JUMPERS
+    who turns up      GROUND ONLY, FLYERS ONLY, HORDE, JUMPERS - a horde is
+                      plain enemies only, one every half second for as long
+                      as the field has room
     how it plays      HOLD THE LINE  view is pinned, you start on full health
                       GROUNDED       no jumping; down raises the wall, longer reach
                       NO WALL        the slam buys invulnerability; landing heals

@@ -163,6 +163,8 @@ const HELP_EN: &[&str] = &[
      when hit. A wave can carry modifiers, announced in the countdown: who \
      turns up (GROUND ONLY, FLYERS ONLY, HORDE, JUMPERS) and how it plays \
      (HOLD THE LINE, GROUNDED, NO WALL, BLIND, NO FOOTING).",
+    "A HORDE is plain enemies only, one every half second for as long as the \
+     field has room.",
     "Blasts never hurt you, they only throw you up. A shooter's white sight \
      turns red just before it fires - step out of the line.",
 ];
@@ -241,6 +243,8 @@ const HELP_RU: &[&str] = &[
      при каждом попадании. У волны бывают модификаторы, их объявляют во время \
      отсчёта: кто придёт (GROUND ONLY, FLYERS ONLY, HORDE, JUMPERS) и как \
      играть (HOLD THE LINE, GROUNDED, NO WALL, BLIND, NO FOOTING).",
+    "HORDE - только обычные враги, по одному каждые полсекунды, пока на поле \
+     есть место.",
     "Взрывы никогда вас не ранят, только подбрасывают. Белый прицел стрелка \
      краснеет прямо перед выстрелом - уйдите с линии.",
 ];

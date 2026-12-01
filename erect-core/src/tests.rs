@@ -766,6 +766,115 @@ fn a_restricted_wave_spawns_only_its_own_kind() {
     }
 }
 
+/// The ticks on which a HORDE wave's manager put an enemy out, over `ticks`
+/// ticks, with `live(tick, spawned so far)` enemies on the field.
+fn horde_spawn_ticks(
+    wave: i64,
+    ticks: usize,
+    live: impl Fn(usize, usize) -> usize,
+) -> Vec<usize> {
+    let mut game = new_game();
+    game.start_run(1);
+    game.waves.kind = WaveKind::BasicOnly;
+    game.waves.begin_countdown(0);
+    let mut at = Vec::new();
+    for t in 0..ticks {
+        let action = game.waves.update(wave, 0, live(t, at.len()), &mut game.rng);
+        match action {
+            WaveAction::SpawnGround(kind) => {
+                assert_eq!(kind, GroundKind::Base, "a horde is plain enemies");
+                at.push(t);
+            }
+            WaveAction::Idle => {}
+            other => panic!("a horde wave asked for {other:?}"),
+        }
+    }
+    at
+}
+
+#[test]
+fn a_horde_spawns_on_a_half_second_beat() {
+    assert_eq!(HORDE_SPAWN_TICKS as f64, TICKS_PER_SEC / 2.0);
+    // Wave 2: before the heavies, so nothing but the beat is spawning.
+    // The first second is the countdown the manager was started on.
+    let at = horde_spawn_ticks(2, 600, |_, _| 0);
+    assert!(at.len() >= 17, "only {} spawned in nine seconds", at.len());
+    for pair in at.windows(2) {
+        assert_eq!(
+            pair[1] - pair[0],
+            HORDE_SPAWN_TICKS as usize,
+            "spawned at {:?}",
+            at
+        );
+    }
+}
+
+#[test]
+fn a_full_horde_waits_for_room_and_then_comes_at_once() {
+    let cap = max_concurrent_enemies(2);
+    // Full from the start until tick 200, then one place frees up.
+    let opens = 200;
+    let at = horde_spawn_ticks(2, 400, |t, _| if t < opens { cap } else { cap - 1 });
+    assert_eq!(at.first(), Some(&opens), "it should come out the tick room opens: {at:?}");
+    // Still on the beat after that.
+    for pair in at.windows(2) {
+        assert_eq!(pair[1] - pair[0], HORDE_SPAWN_TICKS as usize, "spawned at {at:?}");
+    }
+}
+
+#[test]
+fn a_horde_never_puts_out_more_than_the_cap() {
+    // The game itself: nobody fights back, so the field fills and stays full.
+    let mut game = new_game();
+    game.start_run(1);
+    game.waves.forced_kind = Some(WaveKind::BasicOnly);
+    game.waves.kind = WaveKind::BasicOnly;
+    game.waves.skip_countdown();
+    let cap = max_concurrent_enemies(game.wave);
+    let mut most = 0;
+    for _ in 0..1200 {
+        game.players[0].hp = game.players[0].hpmax;
+        game.tick(&idle());
+        let live = game.zombies.len() + game.flyers.len();
+        most = most.max(live);
+        assert!(live <= cap, "{live} on the field against a cap of {cap}");
+    }
+    assert_eq!(most, cap, "the horde should have filled the field");
+}
+
+#[test]
+fn a_horde_with_heavies_stays_under_the_cap_too() {
+    // Past ELITE_FIRST_WAVE a wave also owes rolled heavies, which on other
+    // waves come whatever the count.
+    for wave in [ELITE_FIRST_WAVE + 1, 31, 47] {
+        let mut game = new_game();
+        game.start_run(1);
+        game.wave = wave;
+        game.waves.forced_kind = Some(WaveKind::BasicOnly);
+        game.waves.begin_wave(wave, &mut game.rng);
+        game.waves.skip_countdown();
+        let cap = max_concurrent_enemies(wave);
+        let mut elites = 0;
+        for t in 0..6000 {
+            // Late waves would otherwise end the run before the heavies are due.
+            game.players[0].hp = game.players[0].hpmax;
+            game.players[0].invulnerable = true;
+            // Something dies every so often, so room keeps opening.
+            if t % 45 == 0 && !game.zombies.is_empty() {
+                game.zombies.remove(0);
+            }
+            game.tick(&idle());
+            let live = game.zombies.len() + game.flyers.len();
+            assert!(live <= cap, "wave {wave}: {live} on the field against a cap of {cap}");
+            elites = elites.max(game.zombies.iter().filter(|z| z.elite).count());
+            if game.wave != wave {
+                break;
+            }
+        }
+        assert!(elites > 0, "wave {wave}: the heavies never came");
+    }
+}
+
 #[test]
 fn a_jumpers_wave_ignores_the_usual_unlock_wave() {
     use crate::waves::{GroundKind, WaveAction, WaveKind};

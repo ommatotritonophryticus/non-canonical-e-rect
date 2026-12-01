@@ -10,6 +10,10 @@
 pub const TICKS_PER_SEC: f64 = 60.0;
 pub const TICK_SECONDS: f64 = 1.0 / TICKS_PER_SEC;
 
+/// Ticks between two enemies on a HORDE wave: half a second, exactly. Waits
+/// past it only while the field is already at its cap.
+pub const HORDE_SPAWN_TICKS: i32 = (TICKS_PER_SEC / 2.0) as i32;
+
 /// % of screen height where the floor line sits.
 pub const GROUND_Y_PCT: f32 = 85.0;
 /// % height of the top HUD band.

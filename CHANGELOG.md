@@ -17,6 +17,10 @@ before 0.3 are on the repository's Releases page.
 - **SINGLE heals on a kill**: every enemy or flyer its blow kills gives back 8
   health, up to full. A blast, the wall or another player finishing the enemy
   does not count.
+- **HORDE waves keep a beat**: one enemy every half second exactly, instead of
+  at random gaps. With the field at its cap the next one waits and comes out
+  the moment there is room; the wave's heavies wait for room too, so a horde
+  never puts more on the field than the cap allows.
 
 ## 0.3 - Head Start
 
