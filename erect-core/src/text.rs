@@ -130,7 +130,9 @@ const HELP_EN: &[&str] = &[
      point-blank.",
     "- LUNGE: reaches out through the swing and carries what it catches on its \
      tip.",
-    "- SINGLE: one sure hit per enemy per swing.",
+    "- SINGLE: one sure hit per enemy per swing. It hits harder the more \
+     hurt you are: on the brink, 1.5, 2 or 2.5 times as hard by level. Each \
+     enemy it kills gives a little health back.",
     "- SWEEP: a low strip out of both sides at once.",
     "- HEAVY: shorter, but covers you top to bottom.",
     "- SHOT: throws a square; hold attack to keep firing.",
@@ -205,7 +207,10 @@ const HELP_RU: &[&str] = &[
      зоне досягаемости, игра замедляется - вплотную до четверти скорости.",
     "- LUNGE: вытягивается за время удара и несёт пойманного врага на своём \
      конце.",
-    "- SINGLE: один гарантированный удар по каждому врагу за взмах.",
+    "- SINGLE: один гарантированный удар по каждому врагу за взмах. Бьёт \
+     тем сильнее, чем сильнее вы ранены: на грани смерти - в 1.5, 2 или 2.5 \
+     раза, смотря по уровню. Каждый убитый им враг возвращает немного \
+     здоровья.",
     "- SWEEP: низкая полоса сразу в обе стороны.",
     "- HEAVY: короче, но закрывает вас сверху донизу.",
     "- SHOT: бросает квадрат; держите атаку, чтобы стрелять без остановки.",

@@ -2769,6 +2769,27 @@ impl Game {
         }
     }
 
+    /// What one connecting tick of `pi`'s swing deals, before armour: the
+    /// weapon's own number, raised by how hurt the player is for a kind that
+    /// cares (see [`AttackKind::desperation_scale`]).
+    fn swing_damage(&self, pi: usize) -> f32 {
+        let p = &self.players[pi];
+        let health = if p.hpmax > 0.0 { p.hp / p.hpmax } else { 1.0 };
+        p.attack.damage(p.attack_level) * p.attack.desperation_scale(p.attack_level, health)
+    }
+
+    /// Pays `pi` for a kill their swing landed, if what they carry pays for
+    /// kills. Capped at full health, and nothing for a player already down.
+    /// Health can stand above full - the bonus at the start of a wave is not
+    /// capped - and the cap must not take that away, so it only ever adds.
+    fn heal_on_kill(&mut self, pi: usize) {
+        let p = &mut self.players[pi];
+        if p.dead || !p.attack.heals_on_kill() || p.hp >= p.hpmax {
+            return;
+        }
+        p.hp = (p.hp + SINGLE_LIFESTEAL_HP).min(p.hpmax);
+    }
+
     /// The living player whose melee box or ultimate field is touching `body`.
     fn find_attacker(&self, body: &Body) -> Option<(usize, HitSource)> {
         for (i, p) in self.players.iter().enumerate() {
@@ -2874,7 +2895,7 @@ impl Game {
                 let (hit_damage, push, lift) = match source {
                     HitSource::Field => (0.0, 1.0, 1.0),
                     HitSource::Swing => (
-                        kind.damage(level),
+                        self.swing_damage(attacker),
                         kind.knockback_scale(level),
                         kind.lift_scale(),
                     ),
@@ -2985,6 +3006,11 @@ impl Game {
                         self.zombies[i].hp -= hit_damage * armor * bonus;
                     }
                     self.zombies[i].last_strike = strike;
+                    // Alive coming into this branch, so below zero now means
+                    // this blow is the one that killed it.
+                    if source == HitSource::Swing && self.zombies[i].hp < 0.0 {
+                        self.heal_on_kill(attacker);
+                    }
 
                     // A mastered heavy takes what it reaches out of the air.
                     //
@@ -3761,7 +3787,6 @@ impl Game {
                 // own number.
                 if !by_field {
                     let attacker_kind = self.players[attacker].attack;
-                    let attacker_level = self.players[attacker].attack_level;
                     let strike = self.players[attacker].strike_id;
                     let repeat = source == HitSource::Swing
                         && attacker_kind.once_per_enemy()
@@ -3770,7 +3795,7 @@ impl Game {
                     if !repeat {
                         let hit_damage = match source {
                             HitSource::Field => 0.0,
-                            HitSource::Swing => attacker_kind.damage(attacker_level),
+                            HitSource::Swing => self.swing_damage(attacker),
                             HitSource::Bullet(bi) => {
                                 // Read before spending, not after: passing
                                 // through costs the shot some damage, and that
@@ -3788,6 +3813,9 @@ impl Game {
                         };
                         self.flyers[i].hp -= hit_damage;
                         self.flyers[i].last_strike = strike;
+                        if source == HitSource::Swing && self.flyers[i].hp < 0.0 {
+                            self.heal_on_kill(attacker);
+                        }
                     }
                 }
                 // A teleporter blinks away the first time it is touched, which

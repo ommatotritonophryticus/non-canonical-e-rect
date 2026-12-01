@@ -7060,6 +7060,156 @@ fn a_heavy_target_is_hurt_more_rather_than_finished() {
     assert!(dealt > plain, "it should still hurt more: {dealt} against {plain}");
 }
 
+/* ---------------- the single hit: desperation and lifesteal ---------------- */
+
+#[test]
+fn a_single_hit_grows_with_the_health_its_holder_has_lost() {
+    use crate::attack::SINGLE_DESPERATION_MAX;
+    assert_eq!(SINGLE_DESPERATION_MAX, [1.5, 2.0, 2.5]);
+    for level in 1..=MAX_LEVEL {
+        let top = SINGLE_DESPERATION_MAX[level as usize - 1];
+        let k = AttackKind::SingleHit;
+        assert_eq!(k.desperation_scale(level, 1.0), 1.0, "level {level}: nothing at full");
+        assert_eq!(k.desperation_scale(level, 0.0), top, "level {level}: all of it at none");
+        let half = k.desperation_scale(level, 0.5);
+        assert!((half - (1.0 + top) / 2.0).abs() < 1e-6, "level {level}: a straight line");
+        // Above full health - the bonus at the start of a wave is not capped -
+        // is the same as full, not a penalty.
+        assert_eq!(k.desperation_scale(level, 1.5), 1.0);
+    }
+    for kind in AttackKind::EVERY {
+        if kind != AttackKind::SingleHit {
+            assert_eq!(kind.desperation_scale(1, 0.0), 1.0, "{kind:?} has none");
+        }
+    }
+}
+
+/// What one single hit deals to an enemy too big to die, with its holder on
+/// `health` of their health.
+fn single_blow_at(level: u8, health: f32) -> f32 {
+    let mut game = armed_with(AttackKind::SingleHit, level);
+    game.players[0].hp = game.players[0].hpmax * health;
+    enemy_in_front(&mut game);
+    game.zombies[0].hpmax = 100_000.0;
+    game.zombies[0].hp = 100_000.0;
+    let target = game.zombies[0].body;
+    swing_at(&mut game, 0, target);
+    game.tick(&idle());
+    100_000.0 - game.zombies[0].hp
+}
+
+#[test]
+fn a_hurt_holder_hits_harder_on_the_field() {
+    for level in 1..=MAX_LEVEL {
+        let plain = AttackKind::SingleHit.damage(level);
+        let full = single_blow_at(level, 1.0);
+        assert!((full - plain).abs() < 1.0, "level {level}: {full} at full, {plain} plain");
+        let half = single_blow_at(level, 0.5);
+        let want = plain * AttackKind::SingleHit.desperation_scale(level, 0.5);
+        assert!((half - want).abs() < 1.0, "level {level}: {half} at half, wanted {want}");
+        assert!(half > full, "level {level}: being hurt should add");
+    }
+}
+
+/// The holder's health after one tick of a swing at an enemy with `enemy_hp`,
+/// starting from `hp`.
+fn health_after_blow(kind: AttackKind, hp: f32, enemy_hp: f32) -> f32 {
+    let mut game = armed_with(kind, 1);
+    game.players[0].hp = hp;
+    enemy_in_front(&mut game);
+    game.zombies[0].hp = enemy_hp;
+    game.zombies[0].hpmax = enemy_hp.max(1.0);
+    let target = game.zombies[0].body;
+    swing_at(&mut game, 0, target);
+    game.tick(&idle());
+    game.players[0].hp
+}
+
+#[test]
+fn a_single_hit_kill_gives_health_back() {
+    // Measured against the same blow landing on something that lives through
+    // it, so whatever else the tick does to the player cancels out.
+    let kill = health_after_blow(AttackKind::SingleHit, 100.0, 1.0);
+    let wound = health_after_blow(AttackKind::SingleHit, 100.0, 100_000.0);
+    assert_eq!(kill - wound, SINGLE_LIFESTEAL_HP, "{kill} after a kill, {wound} after a wound");
+}
+
+#[test]
+fn only_the_single_hit_heals_on_a_kill() {
+    for kind in [AttackKind::Basic, AttackKind::Hammer, AttackKind::Piercing] {
+        let kill = health_after_blow(kind, 100.0, 1.0);
+        let wound = health_after_blow(kind, 100.0, 100_000.0);
+        assert_eq!(kill, wound, "{kind:?} healed on a kill");
+    }
+}
+
+#[test]
+fn lifesteal_stops_at_full_health_and_never_takes_any() {
+    let max = armed_with(AttackKind::SingleHit, 1).players[0].hpmax;
+    let near = health_after_blow(AttackKind::SingleHit, max - 3.0, 1.0);
+    let near_wound = health_after_blow(AttackKind::SingleHit, max - 3.0, 100_000.0);
+    assert!(near <= max, "past full: {near}");
+    assert!(near - near_wound <= 3.0, "gave more than was missing");
+    // The bonus at the start of a wave can leave health above full; a kill must
+    // not pull it back down.
+    let over = health_after_blow(AttackKind::SingleHit, max + 32.0, 1.0);
+    let over_wound = health_after_blow(AttackKind::SingleHit, max + 32.0, 100_000.0);
+    assert_eq!(over, over_wound, "a kill took health above full away");
+}
+
+#[test]
+fn a_single_hit_kill_on_a_flyer_heals_too() {
+    let after = |flyer_hp: f32| {
+        let mut game = armed_with(AttackKind::SingleHit, 1);
+        game.players[0].hp = 100.0;
+        let v = game.viewport;
+        game.players[0].attack_ticks = ATTACK_TICKS;
+        game.players[0].strike_id = 7;
+        game.players[0].update_gun(&v, 1.0, game.wave);
+        let gun = game.players[0].gun;
+        let size_ref = game.players[0].body;
+        let timer = game.timer;
+        let mut f = Flyer::from_edge(&v, &size_ref, timer, &mut game.rng);
+        f.hp = flyer_hp;
+        f.hpmax = flyer_hp.max(1.0);
+        f.body.x = gun.x;
+        f.body.y = gun.y;
+        f.ax = 0.0;
+        f.ay = 0.0;
+        game.flyers.push(f);
+        game.tick(&idle());
+        game.players[0].hp
+    };
+    let kill = after(1.0);
+    let wound = after(100_000.0);
+    assert_eq!(kill - wound, SINGLE_LIFESTEAL_HP, "{kill} after a kill, {wound} after a wound");
+}
+
+#[test]
+fn a_blast_kill_does_not_heal_a_single_hit_holder() {
+    // Only the blow pays. A lethal blast the holder owns is not the weapon.
+    let after = |enemy_hp: f32| {
+        let mut game = armed_with(AttackKind::SingleHit, 1);
+        game.players[0].hp = 100.0;
+        enemy_in_front(&mut game);
+        // Out of reach of any swing, inside a blast.
+        let v = game.viewport;
+        game.zombies[0].body.x = game.players[0].body.x + v.wper(40.0);
+        game.zombies[0].hp = enemy_hp;
+        game.zombies[0].hpmax = enemy_hp.max(1.0);
+        let z = game.zombies[0].body;
+        game.explosions.push(Explosion::lethal(z.x + z.w, z.y + z.h, &v, 128.0, 99, 0));
+        game.tick(&idle());
+        let survived = game.zombies.iter().any(|z| z.hpmax == enemy_hp.max(1.0));
+        (game.players[0].hp, survived)
+    };
+    let (kill, survived) = after(1.0);
+    assert!(!survived, "the blast should have killed it");
+    let (wound, survived) = after(100_000.0);
+    assert!(survived);
+    assert_eq!(kill, wound, "a blast kill healed");
+}
+
 #[test]
 fn a_mastered_hammer_leaves_a_wave_and_a_plain_one_does_not() {
     let blasts = |level: u8| {

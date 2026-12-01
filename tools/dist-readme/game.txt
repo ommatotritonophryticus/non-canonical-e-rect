@@ -41,7 +41,10 @@ one level below the one you carry; from wave 26, at its top level.
     LUNGE     starts short and reaches out through the swing. It does not
               throw what it catches either: it carries it out on its tip, and
               the enemy walks back in once the swing is over
-    SINGLE    one guaranteed hit per enemy per swing
+    SINGLE    one guaranteed hit per enemy per swing. It hits harder the
+              more hurt you are - with almost no health left, one and a half
+              times as hard, then twice at level 2 and two and a half at
+              level 3 - and every enemy it kills gives you 8 health back
     SWEEP     a low strip out of both sides at once; flyers and jumpers pass
               above it
     HEAVY     shorter, but tall enough to cover you top to bottom

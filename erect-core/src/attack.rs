@@ -22,6 +22,11 @@ pub const LUNGE_DAMAGE_SCALE: f32 = 0.75;
 /// Levels an upgrade can reach. Level 1 is what the first pick gives.
 pub const MAX_LEVEL: u8 = 3;
 
+/// What a single hit is multiplied by with its holder on the brink, by level:
+/// the bonus grows in a straight line from nothing at full health to this at
+/// none. See [`AttackKind::desperation_scale`].
+pub const SINGLE_DESPERATION_MAX: [f32; MAX_LEVEL as usize] = [1.5, 2.0, 2.5];
+
 /// Which edge of the box stays put when its height changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeightAnchor {
@@ -335,6 +340,29 @@ impl AttackKind {
             AttackKind::Lunge => BASE_DAMAGE * LUNGE_DAMAGE_SCALE,
             _ => BASE_DAMAGE,
         }
+    }
+
+    /// Multiplies a swing's damage by how hurt its holder is. `health` is the
+    /// holder's share of their health left, 1 at full and 0 on the brink.
+    ///
+    /// Only the single hit has it. It is the weapon that pays for a mistake
+    /// least - one sure blow, then step back out - so it is the one that can
+    /// afford to get better the more mistakes have been made. Paired with
+    /// the health it takes back on a kill, a hurt player is pushed to finish
+    /// things rather than to back off.
+    pub fn desperation_scale(self, level: u8, health: f32) -> f32 {
+        match self {
+            AttackKind::SingleHit => {
+                let top = SINGLE_DESPERATION_MAX[level.clamp(1, MAX_LEVEL) as usize - 1];
+                1.0 + (top - 1.0) * (1.0 - health.clamp(0.0, 1.0))
+            }
+            _ => 1.0,
+        }
+    }
+
+    /// True when a kill by this swing gives its holder health back.
+    pub fn heals_on_kill(self) -> bool {
+        matches!(self, AttackKind::SingleHit)
     }
 
     /// Multiplies how far sideways a connecting hit throws an enemy.

@@ -7,6 +7,17 @@ section is written before the tag is pushed and headed with the version, as
 name: `## 0.3 - Head Start` publishes as "E-Rect 0.3 - Head Start". Releases
 before 0.3 are on the repository's Releases page.
 
+## Unreleased
+
+### Changed
+
+- **SINGLE hits harder the more hurt you are**: the bonus grows in a straight
+  line from nothing at full health to one and a half times the damage on the
+  brink at level 1, twice at level 2 and two and a half times at level 3.
+- **SINGLE heals on a kill**: every enemy or flyer its blow kills gives back 8
+  health, up to full. A blast, the wall or another player finishing the enemy
+  does not count.
+
 ## 0.3 - Head Start
 
 A weapon run that starts in the thick of it, second levels for three boons, an

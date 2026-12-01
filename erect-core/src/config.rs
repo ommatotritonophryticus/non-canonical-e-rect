@@ -544,6 +544,11 @@ pub const EXECUTE_HP_FRACTION: f32 = 0.4;
 /// at the job it is for and still worth carrying against the job it is not.
 pub const EXECUTE_HEAVY_BONUS: f32 = 1.5;
 
+/// Health a single hit gives back to its holder for every enemy it kills - half
+/// of what one touch from an enemy takes. Only the blow that kills pays it: a
+/// blast, the wall or a partner finishing the enemy off does not.
+pub const SINGLE_LIFESTEAL_HP: f32 = 8.0;
+
 /// Damage the shockwave off a mastered hammer blow deals.
 ///
 /// Deliberately small. The hammer already deals five hundred and throws twice
