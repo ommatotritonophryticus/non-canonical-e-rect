@@ -38,6 +38,11 @@ pub struct InputFrame {
     pub players: [PlayerIntent; MAX_PLAYERS],
     pub menu: MenuIntent,
     pub pause: bool,
+    /// Pauses a game in play, and only that: unlike [`Self::pause`] it never
+    /// resumes one. For a frontend that notices the player has gone - a
+    /// browser tab hidden, the page losing focus, fullscreen given up - where
+    /// a toggle would unpause a game that was already paused.
+    pub suspend: bool,
     /// Opens the developer menu from the title screen. A deliberately awkward
     /// chord on every platform: nothing behind it should be reachable by a
     /// player who was not looking for it.
@@ -72,6 +77,7 @@ impl InputFrame {
         self.menu.confirm |= from.menu.confirm;
         self.menu.back |= from.menu.back;
         self.pause |= from.pause;
+        self.suspend |= from.suspend;
         self.dev_menu |= from.dev_menu;
         for (dst, src) in self.raw.iter_mut().zip(from.raw.iter()) {
             if dst.is_none() {
@@ -107,6 +113,7 @@ impl InputFrame {
         }
         self.menu = MenuIntent::default();
         self.pause = false;
+        self.suspend = false;
         self.dev_menu = false;
         self.raw = [None; MAX_SCHEMES];
     }

@@ -1577,7 +1577,7 @@ impl Game {
                 }
             }
             State::Playing => {
-                if input.pause {
+                if input.pause || input.suspend {
                     self.toggle_pause();
                     return;
                 }

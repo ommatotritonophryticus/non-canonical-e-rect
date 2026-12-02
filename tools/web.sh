@@ -21,6 +21,10 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 cp "$ROOT/target/wasm32-unknown-unknown/release/erect.wasm" "$OUT/"
 cp "$ROOT/web/index.html" "$ROOT/web/mq_js_bundle.js" "$ROOT/web/erect_web.js" "$OUT/"
+# The browser build is shipped on its own - an itch.io page plays it straight
+# out of this folder - so it carries the licences the other archives do. The
+# credits screen points at LICENSE-Tiny5.txt by name.
+cp "$ROOT/LICENSE" "$ROOT/LICENSE-Tiny5.txt" "$OUT/"
 
 # The soundtrack is fetched at runtime rather than baked into the wasm, so the
 # packs have to sit beside the page. Only the desktop encoding: the PSP's 8-bit

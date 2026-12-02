@@ -90,6 +90,39 @@ const PAD_INPUTS: [PadInput; 19] = [
     PadInput::Stick { axis: Axis::LeftStickX, positive: true },
 ];
 
+/// P pauses as well as Escape - unless a playing keyboard layout has P bound
+/// to an action, or the controls screen is waiting for a key to bind.
+///
+/// Escape alone is not enough in a browser. With the page fullscreen the
+/// browser takes Escape for itself and leaves fullscreen instead, so a player
+/// reaching for pause there is thrown out of it; P is the pause that keeps the
+/// screen. It stays bindable, since a stored layout may already use it, and a
+/// layout that does gets the key it asked for.
+fn pause_alt_free(controls: &[(usize, Bindings)], capturing: bool) -> bool {
+    if capturing {
+        return false;
+    }
+    let p = k("P");
+    !controls.iter().any(|(scheme, binds)| {
+        let keyboard = SCHEMES.get(*scheme).is_some_and(|s| !s.is_gamepad);
+        keyboard && Action::EVERY.iter().any(|&action| binds.any(action, |key| key == p))
+    })
+}
+
+// Raised by `web/erect_web.js` when the player has plainly gone: the tab is
+// hidden, the page lost focus, or the view shrank the way leaving fullscreen
+// shrinks it. Cleared by being read.
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "env")]
+extern "C" {
+    fn erect_take_suspend() -> u32;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_suspend_requested() -> bool {
+    unsafe { erect_take_suspend() != 0 }
+}
+
 const fn k(name: &str) -> u16 {
     button(&KEY_NAMES, name)
 }
@@ -269,8 +302,10 @@ impl InputReader {
     }
 
     /// `controls` is each player's scheme and the layout it plays with, in
-    /// player order - `Game::player_controls`.
-    pub fn read(&mut self, controls: &[(usize, Bindings)]) -> InputFrame {
+    /// player order - `Game::player_controls`. `capturing` is whether the
+    /// controls screen is waiting for a key, when P has to stay a key to bind
+    /// rather than a pause.
+    pub fn read(&mut self, controls: &[(usize, Bindings)], capturing: bool) -> InputFrame {
         self.poll_pads();
 
         let mut frame = InputFrame {
@@ -288,7 +323,12 @@ impl InputReader {
             confirm: is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space),
             back: is_key_pressed(KeyCode::Escape),
         };
-        frame.pause = is_key_pressed(KeyCode::Escape);
+        frame.pause = is_key_pressed(KeyCode::Escape)
+            || (is_key_pressed(KeyCode::P) && pause_alt_free(controls, capturing));
+        #[cfg(target_arch = "wasm32")]
+        {
+            frame.suspend = web_suspend_requested();
+        }
         // Nothing a player reaches for, and the core only acts on it from the
         // title screen.
         frame.dev_menu = is_key_pressed(KeyCode::Key8);
@@ -353,5 +393,48 @@ fn intent(
         attack: binds.any(Action::Attack, &pressed),
         attack_held: binds.any(Action::Attack, &down),
         dash: binds.any(Action::Dash, &pressed),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keyboard(binds: Bindings) -> (usize, Bindings) {
+        let scheme = SCHEMES.iter().position(|s| !s.is_gamepad).unwrap();
+        (scheme, binds)
+    }
+
+    #[test]
+    fn p_pauses_with_the_layouts_as_shipped() {
+        let controls: Vec<_> = SCHEMES
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (i, s.defaults))
+            .collect();
+        assert!(pause_alt_free(&controls, false), "no shipped layout uses P");
+    }
+
+    #[test]
+    fn p_is_a_key_again_once_a_keyboard_layout_binds_it() {
+        let (scheme, mut binds) = keyboard(SCHEMES[0].defaults);
+        binds.set(Action::Attack, 1, k("P"));
+        assert!(!pause_alt_free(&[(scheme, binds)], false));
+    }
+
+    #[test]
+    fn a_pad_button_with_the_same_number_does_not_take_p_away() {
+        // A pad layout numbers its own buttons; the same number there is not
+        // the P key.
+        let pad = SCHEMES.iter().position(|s| s.is_gamepad).unwrap();
+        let mut binds = SCHEMES[pad].defaults;
+        binds.set(Action::Attack, 2, k("P"));
+        assert!(pause_alt_free(&[(pad, binds)], false));
+    }
+
+    #[test]
+    fn p_is_never_pause_while_the_controls_screen_waits_for_a_key() {
+        let controls = [keyboard(SCHEMES[0].defaults)];
+        assert!(!pause_alt_free(&controls, true));
     }
 }

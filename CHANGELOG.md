@@ -7,6 +7,19 @@ section is written before the tag is pushed and headed with the version, as
 name: `## 0.3 - Head Start` publishes as "E-Rect 0.3 - Head Start". Releases
 before 0.3 are on the repository's Releases page.
 
+## Unreleased
+
+### Changed
+
+- **P pauses as well as Escape** on a keyboard, unless a player's layout has P
+  bound to an action. In a fullscreen browser Escape leaves fullscreen instead
+  of reaching the game, so P is the pause that keeps the screen.
+- **The browser build pauses by itself** when the player steps away: the tab
+  is hidden, the page loses focus, or it leaves fullscreen. On Android that
+  covers switching apps. A paused game is never resumed by any of these.
+- The browser build carries `LICENSE` and `LICENSE-Tiny5.txt` like every other
+  archive.
+
 ## 0.3.1 - Last Stand
 
 A balance update for two things 0.3 left flat. SINGLE becomes the weapon for

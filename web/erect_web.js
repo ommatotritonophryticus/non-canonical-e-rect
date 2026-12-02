@@ -52,6 +52,65 @@
     });
 })();
 
+/* ---------------- stepping away ---------------- */
+
+// Tells the game the player has stepped away, so a run in progress pauses
+// rather than carrying on unwatched.
+//
+// The case this is for is Escape in a fullscreen page, which on itch.io is how
+// most people will play. The browser keeps Escape for itself there: it leaves
+// fullscreen and the game may never see the key, so the pause the player
+// reached for does not happen. Leaving fullscreen shrinks the page sharply, and
+// that much is visible from inside it, even in an iframe whose parent asked for
+// the fullscreen. A tab hidden or the page losing focus mean the same thing.
+//
+// The game treats this as "pause if playing", never as a toggle, so Escape
+// arriving as well does no harm.
+(function () {
+    let pending = false;
+    let area = window.innerWidth * window.innerHeight;
+
+    function away() {
+        pending = true;
+    }
+
+    window.addEventListener("blur", away);
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+            away();
+        }
+    });
+    document.addEventListener("fullscreenchange", function () {
+        if (!document.fullscreenElement) {
+            away();
+        }
+    });
+    // A quarter of the area gone is leaving fullscreen or the window being
+    // made smaller on purpose. Turning a phone keeps the area, and the browser
+    // bar sliding in or out takes far less than a quarter.
+    window.addEventListener("resize", function () {
+        const now = window.innerWidth * window.innerHeight;
+        if (now < area * 0.75) {
+            away();
+        }
+        area = now;
+    });
+
+    function take() {
+        const was = pending;
+        pending = false;
+        return was ? 1 : 0;
+    }
+
+    miniquad_add_plugin({
+        register_plugin: function (importObject) {
+            importObject.env.erect_take_suspend = take;
+        },
+        version: 1,
+        name: "erect_focus",
+    });
+})();
+
 /* ---------------- audio ---------------- */
 
 // Web Audio directly, rather than through macroquad's `audio` feature.

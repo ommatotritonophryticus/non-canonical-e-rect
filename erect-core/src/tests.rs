@@ -585,6 +585,34 @@ fn pause_toggles_and_freezes_the_simulation() {
 }
 
 #[test]
+fn stepping_away_pauses_and_never_unpauses() {
+    let mut game = new_game();
+    game.start_run(1);
+    let mut away = idle();
+    away.suspend = true;
+
+    game.tick(&away);
+    assert_eq!(game.state, State::Paused, "a game in play pauses");
+    game.tick(&away);
+    assert_eq!(game.state, State::Paused, "and a paused one stays paused");
+
+    // Escape arriving in the same frame as the page going away must not
+    // cancel it out.
+    let mut game = new_game();
+    game.start_run(1);
+    let mut both = idle();
+    both.pause = true;
+    both.suspend = true;
+    game.tick(&both);
+    assert_eq!(game.state, State::Paused);
+
+    // Nothing to pause on the title screen, and nothing changes there.
+    let mut game = new_game();
+    game.tick(&away);
+    assert_eq!(game.state, State::Title);
+}
+
+#[test]
 fn settings_cycling_never_lets_players_share_a_scheme_or_colour() {
     let mut game = new_game();
     for _ in 0..12 {
