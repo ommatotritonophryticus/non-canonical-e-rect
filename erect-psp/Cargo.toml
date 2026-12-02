@@ -3,7 +3,7 @@ name = "erect-psp"
 description = "PSP frontend for E-Rect: sceGu rendering, sceCtrl input, Memory Stick saves"
 # Kept equal to the workspace version in the root Cargo.toml; tools/release.sh
 # checks.
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 
 [dependencies]

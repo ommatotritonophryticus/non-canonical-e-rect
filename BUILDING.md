@@ -205,7 +205,7 @@ section gets GitHub's generated notes instead.
 
 3. **Run the tests** - `cargo test` - and, if a build was touched, the build.
 4. **Tag and push.** Tags are `v` and the version without a trailing `.0`
-   (`v0.2`, `v0.3`, `v0.3.1`), matching the ones already pushed.
+   (`v0.2`, `v0.3`, `v0.3.1`, `v0.3.2`), matching the ones already pushed.
 
 The tests run first and everything else depends on them, so a red suite
 publishes nothing.
