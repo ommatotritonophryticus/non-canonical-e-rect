@@ -10,7 +10,7 @@ exclude = ["erect-psp"]
 # The one version every platform reports. erect-psp is outside the workspace and
 # carries its own copy, which tools/release.sh refuses to build unless it
 # matches; the Android build reads this line for the APK's version.
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 
 [profile.release]
