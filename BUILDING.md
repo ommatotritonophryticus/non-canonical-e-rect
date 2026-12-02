@@ -255,6 +255,30 @@ base64 -i erect-release.keystore | pbcopy      # -w0 on Linux
 Keep the file. Losing it means never being able to update the app for anyone
 who installed it.
 
+### Publishing to itch.io as well
+
+After the GitHub release, the `itch` job pushes the same seven files to an
+itch.io page with butler, one channel per file. It runs only when the page has
+been named, so until then it is skipped rather than failing. To turn it on:
+
+1. **Create the page** on itch.io (Kind of project: HTML, so the browser build
+   is embedded), and save it as a draft.
+2. **Make an API key**: `butler login` on a workstation, or itch.io → Settings →
+   API keys. Store it as the repository secret `BUTLER_API_KEY`.
+3. **Name the page**: the repository *variable* (not secret) `ITCH_GAME`, set to
+   the page's `user/game` - for `https://someone.itch.io/e-rect` that is
+   `someone/e-rect`.
+4. **Push a tag**, as for any release.
+5. **Once, after that first push**: on the page's Edit game screen, mark the
+   `web` upload "This file will be played in the browser", and give the `psp`
+   upload a note that it needs custom firmware. butler tags `windows`, `mac`,
+   `linux-x86-64`, `linux-arm64` and `android` with their platforms from the
+   channel names; it has no word for a browser or a PSP.
+
+Each upload carries the tag's version (`v0.3.1` shows as 0.3.1), and a re-run
+leaves a channel whose build has not changed alone. The job holds no write
+access to the repository; the itch.io key is the only credential it has.
+
 ## Prerequisites
 
 **All targets**

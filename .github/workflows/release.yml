@@ -230,3 +230,68 @@ jobs:
               --title "$title" \
               "${notes[@]}"
           fi
+
+  itch:
+    name: itch.io
+    # After the GitHub release, so the two never disagree about whether a
+    # version exists, and only where a page has been named for it. A fork, or
+    # this repository before the page is set up, skips the job rather than
+    # failing it: ITCH_GAME is a repository variable (Settings > Secrets and
+    # variables > Actions > Variables) holding "user/game", the page's address
+    # as butler takes it.
+    if: startsWith(github.ref, 'refs/tags/v') && vars.ITCH_GAME != ''
+    needs: publish
+    runs-on: ubuntu-latest
+    # Nothing here touches the repository: reading this run's own artifacts is
+    # the only thing the token is for. The credential that matters is the
+    # itch.io key.
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Install butler
+        # itch.io's own download, the one their documentation gives. It serves
+        # whatever butler is current - there is no documented address for a
+        # pinned version - so the version is printed, to be read off the log
+        # when a push ever behaves differently from the last.
+        run: |
+          set -euo pipefail
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          butler/butler -V
+      - name: Push builds
+        env:
+          # Made on itch.io with `butler login` or under Settings > API keys
+          # (source "wharf"), and stored as a repository secret.
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          set -euo pipefail
+          test -n "${BUTLER_API_KEY}" || { echo "BUTLER_API_KEY is not set"; exit 1; }
+          # The version itch.io shows beside each download: the tag without its
+          # leading v, so v0.3.1 reads as 0.3.1.
+          version=${GITHUB_REF_NAME#v}
+          # One channel per file. The name is what tags it with a platform on
+          # the page: "windows", "mac", "linux" and "android" are read off the
+          # channel by itch.io itself. Neither the PSP nor the browser has such a
+          # word - the browser build is marked "played in browser" on the Edit
+          # game page once, after its first push. The two Linux builds both read
+          # as Linux; the page tells them apart by name.
+          #
+          # A zip is pushed as it is and unpacked by butler; the APK is not an
+          # archive, so it goes in a folder of its own.
+          mkdir -p push/android
+          cp artifacts/erect-android/erect.apk push/android/
+          push() {
+              butler/butler push "$1" "${ITCH_GAME}:$2" --userversion "$version" --if-changed
+          }
+          push artifacts/erect-windows/erect-windows.zip             windows
+          push artifacts/erect-macos/erect-macos.zip                 mac
+          push artifacts/erect-linux-x86_64/erect-linux-x86_64.zip   linux-x86-64
+          push artifacts/erect-linux-aarch64/erect-linux-aarch64.zip linux-arm64
+          push push/android                                          android
+          push artifacts/erect-web/erect-web.zip                     web
+          push artifacts/erect-psp/erect-psp.zip                     psp

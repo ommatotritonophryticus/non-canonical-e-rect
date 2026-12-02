@@ -19,6 +19,8 @@ before 0.3 are on the repository's Releases page.
   covers switching apps. A paused game is never resumed by any of these.
 - The browser build carries `LICENSE` and `LICENSE-Tiny5.txt` like every other
   archive.
+- Releases can be published to itch.io as well as GitHub: with a page named in
+  the repository, every tag pushes all seven builds there through butler.
 
 ## 0.3.1 - Last Stand
 
