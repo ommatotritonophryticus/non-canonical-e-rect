@@ -5315,6 +5315,183 @@ fn the_shedder(game: &Game) -> &Zombie {
         .expect("the shedder is gone")
 }
 
+/* ---------------- the bouncer ---------------- */
+
+#[test]
+fn the_bouncer_waits_for_wave_21() {
+    let mut game = new_game();
+    assert_eq!(BOUNCER_MIN_WAVE, 21);
+    for wave in 1..BOUNCER_MIN_WAVE {
+        for _ in 0..500 {
+            assert_ne!(
+                pick_ground(wave, &mut game.rng),
+                GroundKind::Bouncer,
+                "a bouncer turned up on wave {wave}"
+            );
+        }
+    }
+    let seen = (0..2000).any(|_| pick_ground(BOUNCER_MIN_WAVE, &mut game.rng) == GroundKind::Bouncer);
+    assert!(seen, "the bouncer never turned up on its own wave");
+}
+
+#[test]
+fn a_bouncer_is_fast_tough_and_ordinary_sized() {
+    let game = new_game();
+    let v = game.viewport;
+    let mut rng = Rng::new(7);
+    let plain = Zombie::from_edge(&v, &mut rng, TEST_ENEMY_COLOR);
+    let b = Zombie::bouncer(&v, &mut rng);
+    assert_eq!((b.body.w, b.body.h), (plain.body.w, plain.body.h), "ordinary size");
+    assert!(b.speed_multiplier > plain.speed_multiplier, "faster");
+    assert!(b.hp > plain.hp && b.hpmax == b.hp, "tougher: {}", b.hp);
+    assert!(b.tosses && !plain.tosses);
+}
+
+#[test]
+fn a_bouncer_wears_a_colour_nothing_else_does() {
+    // Colour is the only thing telling the roster apart, and plain enemies
+    // wear whatever colour a player picked.
+    let v = new_game().viewport;
+    let mut rng = Rng::new(3);
+    let roster = [
+        Zombie::runt(&v, &mut rng).color,
+        Zombie::jumper(&v, &mut rng).color,
+        Zombie::leaper(&v, &mut rng).color,
+        Zombie::armored(&v, &mut rng).color,
+        Zombie::frenzied(&v, &mut rng).color,
+        Zombie::splitter(&v, &mut rng).color,
+        Zombie::blinker(&v, &mut rng).color,
+        Zombie::shooter(&v, &mut rng).color,
+        Zombie::shedder(&v, &mut rng).color,
+        Zombie::boss(&v, 5, &mut rng).color,
+    ];
+    let c = Zombie::bouncer(&v, &mut rng).color;
+    for other in roster {
+        assert_ne!(c, other, "a bouncer shares its colour with the roster");
+    }
+    for (name, r, g, b) in PLAYER_COLORS {
+        assert_ne!(c, crate::color::Rgb::new(r, g, b), "a bouncer can look like a {name} player");
+    }
+}
+
+/// A run with nothing on the field but what the test puts there: the player on
+/// the left, and enemies standing on the ground well clear of them.
+fn bouncer_field() -> Game {
+    let mut game = new_game();
+    game.start_run(1);
+    settle_on_floor(&mut game);
+    clear_arena(&mut game);
+    game
+}
+
+fn on_ground_at(v: &Viewport, mut z: Zombie, x: f32) -> Zombie {
+    z.body.x = x;
+    z.body.y = v.hper(GROUND_Y_PCT) - z.body.h;
+    z.ax = 0.0;
+    z.ay = 0.0;
+    z.hp = 100_000.0;
+    z.hpmax = 100_000.0;
+    z
+}
+
+#[test]
+fn a_bouncer_throws_what_it_runs_into_up_and_lets_it_keep_going() {
+    let mut game = bouncer_field();
+    let v = game.viewport;
+    let x = game.players[0].body.x + v.wper(40.0);
+    let bouncer = Zombie::bouncer(&v, &mut game.rng);
+    let bouncer = on_ground_at(&v, bouncer, x);
+    let plain = Zombie::from_edge(&v, &mut game.rng, TEST_ENEMY_COLOR);
+    let plain = on_ground_at(&v, plain, x + bouncer.body.w / 2.0);
+    let ground_y = plain.body.y;
+    game.zombies.push(bouncer);
+    game.zombies.push(plain);
+
+    game.tick(&idle());
+    let thrown = &game.zombies[1];
+    assert!(thrown.ay < 0.0, "it should have been thrown up, ay {}", thrown.ay);
+    assert!((thrown.ay + v.hper(BOUNCER_TOSS_PCT)).abs() < 1e-3, "by a swing's lift");
+    let ax = thrown.ax;
+    let x_before = thrown.body.x;
+
+    game.tick(&idle());
+    let flying = &game.zombies[1];
+    assert!(flying.body.y < ground_y, "it should be in the air");
+    assert_eq!(flying.ax, ax, "its sideways speed should be what it was");
+    assert!((flying.body.x - (x_before + ax)).abs() < 1e-3, "and it should keep moving on it");
+    // The bouncer itself stays on its feet.
+    assert_eq!(game.zombies[0].ay.min(0.0), 0.0, "the bouncer threw itself");
+}
+
+#[test]
+fn a_bouncer_does_not_juggle_what_is_already_in_the_air() {
+    let mut game = bouncer_field();
+    let v = game.viewport;
+    let x = game.players[0].body.x + v.wper(40.0);
+    let bouncer = on_ground_at(&v, Zombie::bouncer(&v, &mut game.rng), x);
+    let mut plain = on_ground_at(&v, Zombie::from_edge(&v, &mut game.rng, TEST_ENEMY_COLOR), x);
+    // Falling, still overlapping the bouncer.
+    plain.body.y -= v.hper(3.0);
+    plain.ay = v.hper(0.5);
+    game.zombies.push(bouncer);
+    game.zombies.push(plain);
+    game.tick(&idle());
+    assert!(game.zombies[1].ay > 0.0, "a falling enemy was thrown again: ay {}", game.zombies[1].ay);
+}
+
+#[test]
+fn bouncers_leave_each_other_alone() {
+    let mut game = bouncer_field();
+    let v = game.viewport;
+    let x = game.players[0].body.x + v.wper(40.0);
+    let a = on_ground_at(&v, Zombie::bouncer(&v, &mut game.rng), x);
+    let b = on_ground_at(&v, Zombie::bouncer(&v, &mut game.rng), x + v.wper(1.0));
+    game.zombies.push(a);
+    game.zombies.push(b);
+    game.tick(&idle());
+    for z in game.zombies.iter() {
+        assert!(z.ay >= 0.0, "one bouncer threw another");
+    }
+}
+
+#[test]
+fn without_a_bouncer_nobody_is_thrown() {
+    // The same crowd with a plain enemy where the bouncer stood.
+    let mut game = bouncer_field();
+    let v = game.viewport;
+    let x = game.players[0].body.x + v.wper(40.0);
+    let a = on_ground_at(&v, Zombie::from_edge(&v, &mut game.rng, TEST_ENEMY_COLOR), x);
+    let b = on_ground_at(&v, Zombie::from_edge(&v, &mut game.rng, TEST_ENEMY_COLOR), x + v.wper(1.0));
+    game.zombies.push(a);
+    game.zombies.push(b);
+    game.tick(&idle());
+    for z in game.zombies.iter() {
+        assert!(z.ay >= 0.0, "a plain enemy was thrown");
+    }
+}
+
+#[test]
+fn a_bouncer_outruns_an_ordinary_enemy() {
+    let run = |bouncer: bool| {
+        let mut game = bouncer_field();
+        let v = game.viewport;
+        let x = game.players[0].body.x + v.wper(80.0);
+        let z = if bouncer {
+            Zombie::bouncer(&v, &mut game.rng)
+        } else {
+            Zombie::from_edge(&v, &mut game.rng, TEST_ENEMY_COLOR)
+        };
+        let z = on_ground_at(&v, z, x);
+        game.zombies.push(z);
+        for _ in 0..60 {
+            game.tick(&idle());
+        }
+        x - game.zombies[0].body.x
+    };
+    let (fast, slow) = (run(true), run(false));
+    assert!(fast > slow * 1.2, "a bouncer covered {fast}, an ordinary enemy {slow}");
+}
+
 #[test]
 fn the_shedder_waits_for_its_wave() {
     let mut game = new_game();

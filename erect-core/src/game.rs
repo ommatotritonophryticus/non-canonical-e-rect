@@ -2494,6 +2494,7 @@ impl Game {
         if self.update_zombies() {
             return;
         }
+        self.bouncer_tosses();
         if self.update_flyers() {
             return;
         }
@@ -2576,6 +2577,7 @@ impl Game {
                     GroundKind::Blinker => Zombie::blinker(&v, &mut self.rng),
                     GroundKind::Shooter => Zombie::shooter(&v, &mut self.rng),
                     GroundKind::Shedder => Zombie::shedder(&v, &mut self.rng),
+                    GroundKind::Bouncer => Zombie::bouncer(&v, &mut self.rng),
                 };
                 let mut z = z;
                 z.body.x += self.camera_x;
@@ -3260,6 +3262,43 @@ impl Game {
             self.zombies[i].body.x += self.zombies[i].ax;
         }
         false
+    }
+
+    /// Every bouncer throws the enemies it is touching up into the air.
+    ///
+    /// Only what is standing on the ground: something already in the air has
+    /// been thrown, and throwing it again on every tick of the overlap would
+    /// hold it up there for as long as the two kept step. Only the upward half
+    /// of a throw - what it was doing sideways it goes on doing, since nothing
+    /// in the air steers. Not another bouncer, or two side by side would keep
+    /// each other bouncing the whole way in, and not a flier, whose height is
+    /// its own arc and is rewritten every tick.
+    ///
+    /// A pass of its own after the enemies have moved rather than a check
+    /// inside that loop, so a thrower and a target meet in the positions both
+    /// of them actually ended the tick in, whichever comes first in the list.
+    fn bouncer_tosses(&mut self) {
+        let throwers: Vec<Body> = self
+            .zombies
+            .iter()
+            .filter(|z| z.tosses)
+            .map(|z| z.body)
+            .collect();
+        if throwers.is_empty() {
+            return;
+        }
+        let v = self.viewport;
+        let ground = v.hper(GROUND_Y_PCT);
+        let lift = v.hper(BOUNCER_TOSS_PCT);
+        for z in self.zombies.iter_mut() {
+            if z.tosses || matches!(z.movement, Movement::Fly { .. }) {
+                continue;
+            }
+            let on_ground = (z.body.y - (ground - z.body.h)).abs() < 0.001;
+            if on_ground && throwers.iter().any(|t| t.intersects(&z.body)) {
+                z.ay = -lift;
+            }
+        }
     }
 
     /// Leaves a blast where a blinker stood and puts it back at the edge of the

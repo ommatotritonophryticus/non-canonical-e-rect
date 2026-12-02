@@ -309,6 +309,21 @@ pub const DASH_THROW_PCT: f32 = 2.0;
 /// whatever side of the centre line it was on, it is now on the other.
 pub const FLYER_DASH_PHASE_SHIFT: i64 = 157;
 
+/* ---------------- the bouncer ---------------- */
+
+/// The wave the bouncer joins the roster on: past the first rolled boss, when
+/// the field is already crowded enough for shouldering through it to matter.
+pub const BOUNCER_MIN_WAVE: i64 = 21;
+/// Faster than an ordinary enemy, a little short of a runt, at full size.
+pub const BOUNCER_SPEED_MULTIPLIER: f32 = 1.4;
+/// Twice an ordinary enemy's health.
+pub const BOUNCER_HP: f32 = 510.0;
+/// Twice an ordinary enemy's pay, for twice the health.
+pub const BOUNCER_REWARD: i64 = 12;
+/// How hard a bouncer throws an enemy it runs into upward, as a percentage of
+/// the view per tick - the same lift a swing gives what it hits.
+pub const BOUNCER_TOSS_PCT: f32 = 2.0;
+
 /* ---------------- the shedder ---------------- */
 
 /// The wave the shedder joins the roster on.

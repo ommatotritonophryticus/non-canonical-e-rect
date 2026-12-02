@@ -622,6 +622,11 @@ impl UltimateField {
 /// Green is the one hue no other variant claims. The husks it leaves are drawn
 /// in the same colour darkened, so the pair reads as one thing without costing
 /// a second entry in an already crowded palette.
+/// Brown: the one colour left that no other enemy wears and no player can pick.
+/// Blue would read better, but a player can be blue, and plain enemies wear
+/// their players' colours.
+pub const BOUNCER_COLOR: Rgb = Rgb::new(150.0, 95.0, 45.0);
+
 pub const SHEDDER_COLOR: Rgb = Rgb::new(90.0, 200.0, 90.0);
 
 /// A leap in progress: the wind-up, then the committed arc.
@@ -709,6 +714,9 @@ pub struct Zombie {
     pub reward: i64,
     pub armor: f32,
     pub splits_into: u32,
+    /// Throws every other enemy it runs into upward, leaving its sideways
+    /// speed alone. See [`Zombie::bouncer`].
+    pub tosses: bool,
     pub speed_multiplier: f32,
     pub enrages: bool,
     pub movement: Movement,
@@ -763,6 +771,7 @@ impl Zombie {
             reward: 6,
             armor: 1.0,
             splits_into: 0,
+            tosses: false,
             speed_multiplier: 1.0,
             enrages: false,
             movement: Movement::default(),
@@ -892,6 +901,21 @@ impl Zombie {
         let mut z = Self::boss(v, SHEDDER_BOSS_HEALTH_WAVE, rng);
         z.behaviors.shed = true;
         z.max_husks = SHEDDER_BOSS_HUSKS;
+        z
+    }
+
+    /// Fast, tough and ordinary-sized, and it shoulders through its own side:
+    /// every other enemy it runs into while that one is on the ground goes up
+    /// into the air, still moving the way it was. A crowd with one of these in
+    /// it does not arrive as a wall - it arrives as a wave breaking, some of it
+    /// over the player's head and some of it out of the reach of a swing.
+    pub fn bouncer(v: &Viewport, rng: &mut Rng) -> Self {
+        let mut z = Self::from_edge(v, rng, BOUNCER_COLOR);
+        z.speed_multiplier = BOUNCER_SPEED_MULTIPLIER;
+        z.hp = BOUNCER_HP;
+        z.hpmax = BOUNCER_HP;
+        z.reward = BOUNCER_REWARD;
+        z.tosses = true;
         z
     }
 

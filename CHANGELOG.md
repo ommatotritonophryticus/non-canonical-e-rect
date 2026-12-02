@@ -7,6 +7,15 @@ section is written before the tag is pushed and headed with the version, as
 name: `## 0.3 - Head Start` publishes as "E-Rect 0.3 - Head Start". Releases
 before 0.3 are on the repository's Releases page.
 
+## Unreleased
+
+### New
+
+- **BOUNCER**, a new enemy from wave 21: brown, ordinary-sized, faster than
+  the rest and twice as tough, worth twice the score. Every enemy on the ground
+  it runs into is thrown up into the air, carrying on at the speed it was
+  walking, so a crowd with one in it comes in partly overhead.
+
 ## 0.3.2 - Step Away
 
 Getting ready for itch.io, where most people will play in a fullscreen browser

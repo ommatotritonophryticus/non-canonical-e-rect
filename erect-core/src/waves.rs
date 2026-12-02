@@ -29,6 +29,8 @@ pub enum GroundKind {
     Shooter,
     /// Blinks out of reach when hurt and leaves a standing hazard where it was.
     Shedder,
+    /// Fast and tough, and throws the enemies it runs into up into the air.
+    Bouncer,
 }
 
 /// Which boss to put out. From [`BOSS_RAMP_FIRST_WAVE`] each one in a wave is
@@ -64,7 +66,7 @@ pub enum FlyerKind {
     Teleporter,
 }
 
-pub const GROUND_SPAWN_TABLE: [SpawnEntry; 10] = [
+pub const GROUND_SPAWN_TABLE: [SpawnEntry; 11] = [
     SpawnEntry {
         weight: 6,
         min_wave: 1,
@@ -114,6 +116,11 @@ pub const GROUND_SPAWN_TABLE: [SpawnEntry; 10] = [
         weight: 2,
         min_wave: crate::config::SHEDDER_MIN_WAVE,
         kind: GroundKind::Shedder,
+    },
+    SpawnEntry {
+        weight: 2,
+        min_wave: crate::config::BOUNCER_MIN_WAVE,
+        kind: GroundKind::Bouncer,
     },
 ];
 

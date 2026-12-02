@@ -95,6 +95,10 @@ the size of an ordinary flyer, and it blinks away every time you land a hit.
 Wave 15 can bring a boss that sheds a husk every time it is hit, and wave 20
 has a boss of its own.
 
+From wave 21 brown bouncers join the mix: faster than the rest, twice as tough,
+and every enemy they run into is thrown up into the air without slowing down -
+so part of a crowd arrives over your head, out of reach of a swing.
+
 A wave can carry up to two modifiers, one of each kind, announced during the
 countdown:
 

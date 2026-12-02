@@ -60,6 +60,9 @@ pub struct Harness {
     /// `fight` swings every twelve ticks, which for a placed box means it is
     /// always a fresh one. Watching a box age needs exactly one press.
     once: bool,
+    /// Keeps a bouncer walking in whenever there is none, so one can be looked
+    /// at - and so can what it throws.
+    bouncers: bool,
 }
 
 impl Harness {
@@ -83,6 +86,7 @@ impl Harness {
         let mut boons = false;
         let mut screen: Option<String> = None;
         let mut once = false;
+        let mut bouncers = false;
         let mut lull = false;
         // Whether `score=` was given at all. A head start brings its own score,
         // and an unasked-for zero must not overwrite it.
@@ -172,6 +176,7 @@ impl Harness {
                 "alive" => keep_alive = true,
                 "fight" => fight = true,
                 "boons" => boons = true,
+                "bouncers" => bouncers = true,
                 // Show a menu instead of playing, so a layout can be looked at.
                 "screen" => screen = Some(value.to_string()),
                 "wall" => wall = match value {
@@ -284,6 +289,7 @@ impl Harness {
             fight,
             wall: wall != erect_core::boon::WallMod::Plain,
             once,
+            bouncers,
         })
     }
 
@@ -331,6 +337,12 @@ impl Harness {
 
     /// Before the tick, so the players never reach a frame dead.
     pub fn before_tick(&self, game: &mut Game) {
+        if self.bouncers && !game.zombies.iter().any(|z| z.tosses) {
+            let v = game.viewport;
+            let mut z = erect_core::entities::Zombie::bouncer(&v, &mut game.rng);
+            z.body.x += game.camera_x;
+            game.zombies.push(z);
+        }
         if self.wall {
             for p in game.players.iter_mut() {
                 p.super_charges = p.super_charges.max(1);

@@ -165,6 +165,8 @@ const HELP_EN: &[&str] = &[
      (HOLD THE LINE, GROUNDED, NO WALL, BLIND, NO FOOTING).",
     "A HORDE is plain enemies only, one every half second for as long as the \
      field has room.",
+    "From wave 21 brown BOUNCERS join in: fast, twice as tough, and every \
+     enemy they run into goes flying up, still coming at you.",
     "Blasts never hurt you, they only throw you up. A shooter's white sight \
      turns red just before it fires - step out of the line.",
 ];
@@ -245,6 +247,9 @@ const HELP_RU: &[&str] = &[
      играть (HOLD THE LINE, GROUNDED, NO WALL, BLIND, NO FOOTING).",
     "HORDE - только обычные враги, по одному каждые полсекунды, пока на поле \
      есть место.",
+    "С 21-й волны приходят коричневые BOUNCER: быстрые и вдвое крепче, а \
+     каждый враг, в которого они врезаются, подлетает вверх, не сбавляя \
+     хода.",
     "Взрывы никогда вас не ранят, только подбрасывают. Белый прицел стрелка \
      краснеет прямо перед выстрелом - уйдите с линии.",
 ];
