@@ -7,7 +7,29 @@ section is written before the tag is pushed and headed with the version, as
 name: `## 0.3 - Head Start` publishes as "E-Rect 0.3 - Head Start". Releases
 before 0.3 are on the repository's Releases page.
 
-## Unreleased
+## 0.3.3 - Bouncers
+
+From wave 21 a new enemy shoulders its way into the crowd. The bouncer is fast
+and tough, and whatever it runs into goes flying - so the back half of a late
+wave no longer arrives as a wall, but partly over your head and out of reach of
+a swing.
+
+Saves, settings and controls from 0.3 onwards carry over unchanged.
+
+### Downloads
+
+| File                       | For                                                   |
+| -------------------------- | ----------------------------------------------------- |
+| `erect-windows.zip`        | Windows, x86-64                                       |
+| `erect-macos.zip`          | macOS 11 or newer, Apple Silicon                      |
+| `erect-linux-x86_64.zip`   | Linux, x86-64, glibc 2.39 or newer                    |
+| `erect-linux-aarch64.zip`  | Linux, ARM64, glibc 2.39 or newer                     |
+| `erect.apk`                | Android, with the on-screen pad                       |
+| `erect-web.zip`            | The browser build, to serve from any web server       |
+| `erect-psp.zip`            | PSP with custom firmware; unpack to the Memory Stick  |
+
+The Windows, macOS, Linux and PSP archives each carry a README with how to
+start the game, the controls and where settings are saved.
 
 ### New
 

@@ -10336,7 +10336,7 @@ fn every_line_of_every_text_fits_the_wrap() {
     let texts = [
         crate::text::help(crate::text::Lang::En),
         crate::text::help(crate::text::Lang::Ru),
-        crate::text::credits("0.3.2"),
+        crate::text::credits("0.3.3"),
     ];
     for text in texts.iter() {
         assert!(text.len() > Game::TEXT_LINES, "long enough to scroll");
